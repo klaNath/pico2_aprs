@@ -49,7 +49,7 @@ def valid_callsign(call):
 
 def display_call(call, ssid=0):
     """表示とログの見出し用の自局名。未設定なら NO_CALL"""
-    if not valid_callsign(call):
+    if not isinstance(call, str) or not valid_callsign(call):
         call = NO_CALL
     return call if ssid == 0 else "%s-%d" % (call, ssid)
 

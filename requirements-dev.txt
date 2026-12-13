@@ -4,5 +4,5 @@ mpremote>=1.28,<1.30
 # .mpy のバイトコード版はファームウェアに合わせる(dev.py romfs-build / romfs-deploy が使う)
 mpy-cross==1.29.*
 ruff>=0.6
-pyright>=1.1.380
+pyright[nodejs]>=1.1.380
 bleak>=1.0
