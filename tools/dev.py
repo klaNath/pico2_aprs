@@ -464,7 +464,7 @@ ROMFS_SIZE = 1024 * 1024  # このファームウェアの ROMFS 区画(romfs-qu
 # 旧 GNSS(GT-505)用のドライバ。dev.py run では今までどおり使える
 RELEASE_EXCLUDE = (
     "gnss_demo.py", "gt505_demo.py", "lcd_test.py", "m10_check.py", "rx_loopback.py",
-    "sdlog_demo.py", "tx_demo.py", "ui_demo.py", "fm_if_test.py", "fm_if_afsk_test.py",
+    "sdlog_demo.py", "tx_demo.py", "ui_demo.py", "pipboy_demo.py", "fm_if_test.py", "fm_if_afsk_test.py",
     "fm_if_rt_test.py", "fm_if_pll_test.py",
     "core/nmea.py", "hw/gnss.py",
 )
