@@ -57,6 +57,10 @@ PIN_LCD_BL = const(20)
 # 周辺クロックは UART(GNSS)と SD の SPI にも効くので上げない
 LCD_BAUD = const(24_000_000)
 BUTTONS = ()  # 画面操作のボタン(rev1 の基板には無い)。(A, B, X, Y) の GPIO 番号
+# 画面のデザイン: "pipboy" = 単色の CRT 端末風(ui.pipctl。320x240 のパネルだけ。ボタンは使わない)、
+# "classic" = 多色の従来の画面(ui.controller)。240x135 のパネルは常に classic
+UI_STYLE = "pipboy"
+UI_THEME = "green"  # pipboy の色: "green" / "amber"(ui.pipboy.THEMES)
 
 # microSD(SPI1)
 SD_SPI = const(1)

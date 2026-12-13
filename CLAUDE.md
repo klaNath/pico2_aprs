@@ -32,6 +32,7 @@
     - `src/` には、デバイスに要らないファイル(ドキュメントなど)を置かない。ROMFS のイメージに丸ごと入る
 - `tests/` … テスト(`test_*.py` の `test_*` 関数)。実機専用は `test_hw_*`(PC ではスキップ)。モジュールの `SKIP = "理由"` で飛ばす(今は `test_si5351`)
 - `tools/dev.py` … ビルド・実行・デバッグ用 CLI。`tools/vendor.py` … 生成物を作る。`tools/ble_cli.py` … BLE の検証。`tools/afsk_bench.py` … 復調器のベンチ
+- 画面: `config.UI_STYLE = "pipboy"`(既定。`src/ui/pipboy.py` + `pipctl.py`、色は `UI_THEME`)/ `"classic"`(`views.py` + `controller.py`。240x135 は常にこちら)。`python tools/mockup/render.py` で PC 上に PNG のモックアップ(`build/mockup/`)を作れる。`src/ui/font_*.py` は `tools/fonts/bdf2py.py` の生成物(Spleen、BSD-2-Clause。手で編集しない)
 - `docs/` … 設計メモ。`third_party/` … サブモジュール。`typings/` … 型スタブ(自動生成、編集しない)
 
 ## サブモジュール由来のコード(詳細は docs/development.md §7)
