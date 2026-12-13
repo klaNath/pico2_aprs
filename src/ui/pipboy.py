@@ -2,9 +2,9 @@
 
 PC のモックアップ(tools/mockup/render.py)と src/pipboy_demo.py でも同じコードで描く。
 
-単色の燐光 CRT 端末の雰囲気: 1 色の濃淡(FG / MID / DIM / FAINT)、上部のタブの帯(飾り。まだ動かない
-ので文字に X 印。MAP のタブを括弧で囲む)、反転表示の行、網掛けの欄に
-「名前 ... 値」、区切り付きのゲージ、走査線(1 行おきに背景を少し明るく)。
+単色の燐光 CRT 端末の雰囲気: 1 色の濃淡(FG / MID / DIM / FAINT)、
+上部のタブの帯(飾り。MAP のタブを括弧で囲む。ほかはまだ動かないので文字に X 印)、
+反転表示の行、網掛けの欄に「名前 ... 値」、区切り付きのゲージ、走査線(1 行おきに背景を少し明るく)。
 作品固有の素材(キャラクターの絵、ロゴ、専用フォント)は使わない。
 
 描画関数は ui.views と同じく draw(fb, dy) の形で、ui.screen.Screen.region に渡す
@@ -84,7 +84,7 @@ GAPS = (
     (GNSS_X + GNSS_W, BOT_Y, MAP_X - GNSS_X - GNSS_W, BOT_H),
     (0, BOT_Y + BOT_H, W, BAR_Y - BOT_Y - BOT_H),
 )
-TABS = ("STAT", "DATA", "MAP", "RADIO")  # 飾り(まだどれも動かないので X 印)
+TABS = ("STAT", "DATA", "MAP", "RADIO")  # 飾り(MAP 以外はまだ動かないので X 印)
 CNO_MAX = 50
 SYS_LETTER = {0: "G", 1: "S", 2: "E", 3: "C", 5: "J", 6: "R"}
 SEGS = 16  # 受信レベルのゲージの区切りの数(DB_MIN〜0 dBFS)
@@ -232,8 +232,9 @@ def draw_top(fb, dy, status, active, blink=True):
         on = name == active
         c = T.FG if on else T.DIM
         text(fb, name, x, dy - 1, c, FL)
-        fb.line(x - 1, 3 + dy, x + n - 1, 12 + dy, c)  # まだ動かない印
-        fb.line(x - 1, 12 + dy, x + n - 1, 3 + dy, c)
+        if name != "MAP":  # まだ動かない印(MAP は小さな地図の欄として使っている)
+            fb.line(x - 1, 3 + dy, x + n - 1, 12 + dy, c)
+            fb.line(x - 1, 12 + dy, x + n - 1, 3 + dy, c)
         if on:
             lft, rgt = x - 4, x + n + 3
             fb.vline(lft, 4 + dy, base - 3, T.FG)
