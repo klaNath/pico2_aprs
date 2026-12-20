@@ -14,6 +14,8 @@ stations(core.stations.Stations)を渡すと、受信した局の表を STATIONS
 最初のマウントで読み出して表に加える(core.stationfile。GNSS の時刻が分かってから)。
 messages(core.messages.Messages)を渡すと、APRS メッセージを MESSAGES_FILE に保存し、最初の
 マウントで読み出す(core.msgfile)。
+detail=True なら受信の詳細ログ(NNNN_aprs_detail.txt。core.logger)も作る。詳細ログはためずに、
+書けるときだけその場で書く(マウント前・やり直し待ちの間の行は捨てる)。
 """
 
 import time
@@ -37,11 +39,11 @@ SD_BAUD = 20_000_000
 
 class SdLog:
     def __init__(self, spi_id, sck, mosi, miso, cs, det, header="", log=None, stations=None,
-                 messages=None):
+                 messages=None, detail=False):
         self.spi = SPI(spi_id, baudrate=400_000, sck=Pin(sck), mosi=Pin(mosi), miso=Pin(miso))
         self.cs = Pin(cs, Pin.OUT, value=1)
         self.det = Pin(det, Pin.IN, Pin.PULL_UP)
-        self.logger = Logger(header)
+        self.logger = Logger(header, detail=detail)
         self.log = log or (lambda *a: None)
         self.stations = stations
         # core.stationfile は最初にマウントしたときに読み込む。dev.py run/exec(src をマウント)では
@@ -68,6 +70,20 @@ class SdLog:
 
     def nmea(self, line):
         self.logger.nmea(line)
+
+    def detail(self, text, now_ms, utc_s=None, **values):
+        """詳細ログの受信の 1 行(書けなければ捨てる。core.logger.Logger.detail)"""
+        try:
+            self.logger.detail(text, now_ms, utc_s, **values)
+        except OSError as e:
+            self._fail("detail", e, now_ms)
+
+    def detail_dup(self, now_ms, demod, first_ms, fcs, utc_s=None):
+        """詳細ログの dup の行(core.logger.Logger.detail_dup)"""
+        try:
+            self.logger.detail_dup(now_ms, demod, first_ms, fcs, utc_s)
+        except OSError as e:
+            self._fail("detail", e, now_ms)
 
     # ---- カード
     def poll(self, utc_s=None, now_ms=None):

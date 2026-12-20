@@ -182,3 +182,80 @@ def test_failed_flush_recounts_the_buffer():
     before = lg.dropped
     lg.packet("JA1AAA>APRS:>y", utc_s=UTC)
     assert lg.dropped == before
+
+
+# ---- 詳細ログ(aprs_detail)。浮動小数点数は実機(float32)でも同じ文字列になる値を使う
+
+
+def test_detail_file_is_made_only_when_enabled():
+    fs = FakeFs([])
+    make(fs).start("/sd/log", UTC)
+    assert "/sd/log/0001_aprs_detail.txt" not in fs.files
+    fs = FakeFs(["0001_aprs.txt", "0001_aprs_detail.txt"])
+    lg = make(fs, detail=True)
+    assert lg.start("/sd/log", UTC) == 2
+    d = fs.files["/sd/log/0002_aprs_detail.txt"]
+    assert d.data == b"# Q1TEST-7 aprs_detail log 0002 started 2026-10-24T23:48:33Z\n"
+
+
+def test_detail_lines():
+    fs = FakeFs([])
+    lg = make(fs, detail=True)
+    lg.start("/sd/log", UTC)
+    lg.detail("Q1AAA>APRS:!3530.00N/13930.00E>", 123456, UTC + 2, demod=1, fcs=0x1A2B, pk_db=-8.5,
+              clip=False, rms_db=-31.5, busy=True, fix=3, sats=9, sats_view=14, hdop=0.5,
+              lat=35.5, lon=139.25)
+    lg.detail(b"Q1BBB>APRS:>a\nb\r\n", 123500, None)  # 値が無い / 時刻が不明 / 改行入り
+    lg.detail_dup(123460, 0, 123456, 0x1A2B, UTC + 2)
+    d = fs.files["/sd/log/0001_aprs_detail.txt"]
+    lines = d.data.split(b"\n")
+    assert lines[1] == (b"2026-10-24T23:48:35Z ms=123456 demod=1 fcs=1a2b pk=-8.5 clip=0 rms=-31.5"
+                        b" busy=1 fix=3 sats=9/14 hdop=0.5 pos=35.50000,139.25000"
+                        b" Q1AAA>APRS:!3530.00N/13930.00E>")
+    assert lines[2].startswith(b"T+")
+    assert lines[2].endswith(b" ms=123500 demod=- fcs=- pk=- clip=- rms=- busy=- fix=- sats=-"
+                             b" hdop=- pos=- Q1BBB>APRS:>a\\x0ab")
+    assert lines[3] == b"2026-10-24T23:48:35Z ms=123460 dup demod=0 fcs=1a2b first_ms=123456"
+    assert lines[4] == b"" and len(lines) == 5
+    assert lg.lines == 0  # 受信ログの行の数には入れない
+    assert b"ms=" not in d.flushed  # 見出しだけ(行は flush まで FatFs の中)
+    lg.flush()
+    assert d.flushed == d.data  # flush で他のログと一緒に書き出す
+
+
+def test_detail_is_dropped_while_closed():
+    # ためない: 開いていない間の行は捨て、開いたあとにも書かない
+    fs = FakeFs([])
+    lg = make(fs, detail=True)
+    lg.detail("Q1AAA>APRS:>before", 1, UTC)
+    lg.detail_dup(2, 1, 1, 0x0001, UTC)
+    assert lg.detail_dropped == 2
+    lg.start("/sd/log", UTC)
+    lg.abandon()
+    lg.detail("Q1AAA>APRS:>closed", 3, UTC)
+    assert lg.detail_dropped == 3
+    assert b">before" not in fs.files["/sd/log/0001_aprs_detail.txt"].data
+    assert b">closed" not in fs.files["/sd/log/0001_aprs_detail.txt"].data
+    lg2 = make(FakeFs([]))  # detail なしでは数えない
+    lg2.detail("Q1AAA>APRS:>x", 1, UTC)
+    assert lg2.detail_dropped == 0
+
+
+def test_detail_resume_and_write_error():
+    fs = FakeFs([])
+    lg = make(fs, detail=True)
+    lg.start("/sd/log", UTC)
+    lg.detail("Q1AAA>APRS:>one", 1, UTC)
+    lg.flush()
+    fs.fail = True
+    try:
+        lg.detail("Q1AAA>APRS:>two", 2, UTC)
+        raise AssertionError("OSError expected")
+    except OSError:
+        pass
+    lg.abandon()
+    fs.fail = False
+    assert lg.start("/sd/log", UTC + 60, resume=1) == 1
+    assert ("/sd/log/0001_aprs_detail.txt", "ab") in fs.opened
+    d = fs.files["/sd/log/0001_aprs_detail.txt"].flushed
+    assert b">one\n# Q1TEST-7 aprs_detail log 0001 resumed 2026-10-24T23:49:33Z\n" in d

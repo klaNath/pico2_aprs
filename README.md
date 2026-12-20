@@ -203,6 +203,7 @@ PTT を入れるのは、次がすべてそろったときだけです。1 つ�
 |----------|------|
 | `/sd/log/NNNN_aprs.txt` | 受信パケット(TNC2 形式)。自局の送信は `TX `、ドライランは `TX(dry) ` を付ける。起動ごとに通し番号で作る |
 | `/sd/log/NNNN_nmea.txt` | NMEA の RMC と GGA |
+| `/sd/log/NNNN_aprs_detail.txt` | 受信の詳細(復調器、音量、チャネルの使用中、自局の GNSS の状態)。カードに書ける間だけ書く。`config.SD_DETAIL_LOG = False` で作らない |
 | `/sd/stations.txt` | 受信した局の一覧。次の起動で読み出して表に戻す |
 | `/sd/messages.txt` | APRS メッセージ。次の起動で読み出す |
 

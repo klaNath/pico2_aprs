@@ -65,6 +65,9 @@ PIN_SD_MOSI = const(11)
 PIN_SD_MISO = const(12)
 PIN_SD_CS = const(15)
 PIN_SD_DET = const(9)
+# 受信の詳細ログ /sd/log/NNNN_aprs_detail.txt(復調器・音量・自局の GNSS の状態。core.logger)を作る。
+# SD に書けるときだけ書く(カードが無い間の行は残らない)
+SD_DETAIL_LOG = True
 
 # GNSS(u-blox MAX-M10M)。UART0、ドライバは micropython-maxm10
 GNSS_UART = const(0)

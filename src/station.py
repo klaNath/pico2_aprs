@@ -88,7 +88,7 @@ from core.settings import Settings
 from core.stations import Stations
 from core.txgate import display_call, valid_callsign
 from hw import restart, txctl, watchdog
-from hw.afsk_rx import Receiver
+from hw.afsk_rx import Receiver, fcs_of
 from hw.afsk_tx import AfskTx
 from hw.m10 import M10
 from hw.sdlog import SdLog
@@ -156,7 +156,8 @@ class Station:
         lcd.backlight(0.8)
         self.sd = SdLog(config.SD_SPI, config.PIN_SD_SCK, config.PIN_SD_MOSI, config.PIN_SD_MISO,
                         config.PIN_SD_CS, config.PIN_SD_DET, header=self.call, log=print,
-                        stations=self.stations, messages=self.msgs)
+                        stations=self.stations, messages=self.msgs,
+                        detail=config.SD_DETAIL_LOG)
         self.gnss = M10(config.GNSS_UART, config.PIN_GNSS_TX, config.PIN_GNSS_RX,
                         resetn=config.PIN_GNSS_RESETN, pps=config.PIN_GNSS_PPS,
                         baud=config.GNSS_BAUD, log=print)
@@ -359,9 +360,36 @@ class Station:
         upkeep.sweep(self, now)
 
     # ---- 受信
+    def _detail(self, text, b, now, lvl, clip):
+        """受信の詳細ログの 1 行(core.logger。SD に書けないときは捨てる)。b は FCS 込みのフレーム。
+        デバッグ用の記録なので、失敗しても受信の処理(局の表・ack・受信数)は止めない"""
+        if not self.sd.logger.detail_on:
+            return
+        st = self.status
+        lv = self.level
+        try:
+            self.sd.detail(text, now, self.utc(), demod=self.rx.last_demod, fcs=fcs_of(b),
+                           pk_db=lvl, clip=clip if lv is not None else None,
+                           rms_db=lv.rms_db if lv is not None else None, busy=self.channel.busy,
+                           fix=st.fix, sats=st.sats, sats_view=st.sats_view, hdop=st.hdop,
+                           lat=st.lat, lon=st.lon)
+        except Exception as e:
+            sys.print_exception(e)
+
+    def _detail_dups(self, now):
+        """get() が捨てた重複を詳細ログに書く(先に返した行はもう書いてある)。失敗しても止めない"""
+        dups = self.rx.dups
+        while dups:
+            d, first, fcs = dups.pop(0)
+            try:
+                self.sd.detail_dup(now, d, first, fcs, self.utc())
+            except Exception as e:
+                sys.print_exception(e)
+
     def _receive(self, now):
         while True:
             b = self.rx.get(now)
+            self._detail_dups(now)
             if b is None:
                 return
             try:
@@ -377,6 +405,7 @@ class Station:
                 pk, clip = self.rx.recent_peak()
                 lvl = db_peak(pk)
                 self.level.packet(lvl, clip, now)  # 縦棒のピークをこのパケットにする
+            self._detail(text, b, now, lvl, clip)
             p = None
             try:
                 p = parse_frame(f)

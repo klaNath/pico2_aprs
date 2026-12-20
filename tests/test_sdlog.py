@@ -92,3 +92,32 @@ def test_detect_time_is_not_kept_while_mounted():
     insert()
     run(sd, 0, 1000)
     assert sd.mounted and sd._det_since is None
+
+
+def test_detail_write_error_retries_into_the_same_files():
+    # 詳細ログの書き込みの失敗も、他の失敗と同じくやり直して同じ番号に追記する
+    if not _fake_hw.install():
+        return
+    from core.logger import Logger
+    from hw import sdlog
+
+    fs = FakeFs([])
+    sd = sdlog.SdLog(1, 10, 11, 12, 15, DET, detail=True)
+    assert sd.logger.detail_on
+    sd.logger = Logger("Q1TEST-7", opener=fs.open, listdir=fs.listdir, mkdir=fs.mkdir,
+                       detail=True)
+    insert()
+    t = run(sd, 0, 1000)
+    assert sd.state == "log 0001"
+    sd.detail("Q1AAA>APRS:>one", t, 1792885713, demod=0)
+    sd.logger.flush()  # flush していない分は失敗で失われる(実機と同じ)
+    fs.fail = True
+    sd.detail("Q1AAA>APRS:>two", t, 1792885713, demod=0)
+    assert sd.state == "error" and not sd.mounted
+    sd.detail("Q1AAA>APRS:>three", t, 1792885713, demod=0)  # やり直しを待つ間は捨てる
+    fs.fail = False
+    t = run(sd, t, sdlog.RETRY_MS + 1000)
+    assert sd.state == "log 0001"
+    assert fs.opened[-1] == ("/sd/log/0001_aprs_detail.txt", "ab")
+    data = fs.files["/sd/log/0001_aprs_detail.txt"].data
+    assert b">one\n" in data and b">three" not in data

@@ -108,3 +108,96 @@ def test_hw_level_of_a_sine():
         assert rx.level()[2] and rx.recent_peak()[1]
     finally:
         rx.close()
+
+
+class _FakeDeframer:
+    def __init__(self, frames):
+        self.frames = list(frames)
+
+    def get(self):
+        return memoryview(self.frames[0]) if self.frames else None
+
+    def done(self):
+        self.frames.pop(0)
+
+
+def _rx_with(chains):
+    import _fake_hw
+
+    _fake_hw.install()  # PC では偽の machine / rp2。実機では何もしない
+    from hw.afsk_rx import Receiver
+
+    class Rx:  # Receiver の get() だけを持つ(ADC・DMA・Core1 を使わない。__new__ は実機に無い)
+        get = Receiver.get
+        _is_dup = Receiver._is_dup
+
+        def __init__(self):
+            self.chains = [(None, _FakeDeframer(f)) for f in chains]
+            self._recent = []
+            self.last_demod = None
+            self.dups = []
+
+    return Rx()
+
+
+def test_get_reports_the_demodulator_and_duplicates():
+    a, b = b"frame-a-xxxxxxxxxx", b"frame-b-xxxxxxxxxx"
+    rx = _rx_with([[a], [a, b]])
+    from hw.afsk_rx import fcs_of
+
+    assert fcs_of(b"\x01\x02xx\x2b\x1a") == 0x1A2B  # 下位バイトが先
+    assert rx.get(1000) == a and rx.last_demod == 0 and rx.dups == []
+    assert rx.get(1005) == b and rx.last_demod == 1
+    assert rx.dups == [(1, 1000, fcs_of(a))]  # 復調器 1 の a は重複: 先に返したときの時刻と FCS
+    assert rx.get(1010) is None
+
+
+def test_dups_are_capped():
+    from hw.afsk_rx import DUPS_MAX
+
+    a = b"frame-a-xxxxxxxxxx"
+    rx = _rx_with([[a], [a] * (DUPS_MAX + 3)])
+    assert rx.get(0) == a
+    assert rx.get(1) is None
+    assert len(rx.dups) == DUPS_MAX  # 誰も読まなくても増え続けない
+
+
+class _BrokenSd:
+    """詳細ログの書き込みで OSError 以外を投げる SD(局の受信を止めないことの確認)"""
+
+    class logger:
+        detail_on = True
+
+    def detail(self, *a, **k):
+        raise TypeError("broken")
+
+    def detail_dup(self, *a, **k):
+        raise TypeError("broken")
+
+
+class _NoTimeGnss:
+    class rtc:
+        synced = False
+
+
+def test_detail_errors_do_not_stop_reception():
+    import _fake_hw
+
+    if not _fake_hw.install():  # Station.__new__ は実機に無い
+        return
+    import station
+    from ui.views import Status
+
+    rx = _rx_with([[b"frame-a-xxxxxxxxxx"], [b"frame-a-xxxxxxxxxx"]])
+    rx.get(0)
+    rx.get(1)  # 復調器 1 の重複が dups に入る
+    st = station.Station.__new__(station.Station)
+    st.sd = _BrokenSd()  # pyright: ignore[reportAttributeAccessIssue]
+    st.rx = rx  # pyright: ignore[reportAttributeAccessIssue]
+    st.status = Status()
+    st.level = None  # pyright: ignore[reportAttributeAccessIssue]  (音量を出せない受信器)
+    st.channel = _fake_hw.Any()  # pyright: ignore[reportAttributeAccessIssue]
+    st.gnss = _NoTimeGnss()  # pyright: ignore[reportAttributeAccessIssue]
+    st._detail("Q1AAA>APRS:>x", b"frame-a-xxxxxxxxxx", 0, None, False)  # 例外を外へ出さない
+    st._detail_dups(1)
+    assert rx.dups == []  # 失敗しても取り出す(溜まらない)
