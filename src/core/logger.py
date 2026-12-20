@@ -21,12 +21,13 @@ GNSS の時刻が取れる前は時刻の代わりに起動からの経過秒 'T
 flush は他のログと同じく flush_ms ごと。自局の送信は書かない。1 行(値が無いものは '-'):
 
     <時刻> ms=<ticks_ms> demod=<0|1> fcs=<16 進 4 桁> pk=<dBFS> clip=<0|1> rms=<dBFS> busy=<0|1>
-        fix=<0|2|3> sats=<使用>/<可視> hdop=<値> pos=<緯度>,<経度> <TNC2>
+        fix=<0|2|3> sats=<使用>/<可視> hdop=<値> pos=<緯度>,<経度> dev=<機種名> <TNC2>
     <時刻> ms=<ticks_ms> dup demod=<0|1> fcs=<16 進 4 桁> first_ms=<先に返した行の ms>
 
 demod は復調器(hw.afsk_rx.Receiver.chains の添字。0 = PROFILE_NOISE、1 = PROFILE_HUM)。
 pk / clip は直近 1 秒の音量のピーク、rms はその時の実効値、busy はチャネルが使用中の判定
-(core.level.Channel)。fix 以降は自局の GNSS の状態(ui.views.Status)。
+(core.level.Channel)。fix から pos までは自局の GNSS の状態(ui.views.Status)。
+dev は送信した機種(Mic-E の機種コードから。aprs.deviceid)。名前の空白は '_' にする。
 fcs はフレームの末尾の FCS(AX.25 は下位バイトが先)。dup の行は、もう片方の復調器も同じフレームを
 出したこと。元の行は first_ms と fcs が同じ行(同じループで別のフレームが続いても区別できる)。
 先のフレームが FCS エラーで捨てられていたら、元の行は無い。pos は小数 5 桁(実機の float32 では
@@ -81,16 +82,19 @@ def _flag(v):
 
 
 def format_detail(stamp, now_ms, text, demod=None, fcs=None, pk_db=None, clip=None, rms_db=None,
-                  busy=None, fix=None, sats=None, sats_view=None, hdop=None, lat=None, lon=None):
+                  busy=None, fix=None, sats=None, sats_view=None, hdop=None, lat=None, lon=None,
+                  device=None):
     """詳細ログの 1 行(改行付き bytes)。stamp は時刻の文字列、text は TNC2 の str / bytes"""
     if isinstance(text, str):
         text = text.encode()
     pos = "-" if lat is None or lon is None else "%.5f,%.5f" % (lat, lon)
     sv = "-" if sats is None else "%d/%s" % (sats, _opt("%d", sats_view))
+    dev = "-" if not device else device.replace(" ", "_")
     head = ("%s ms=%d demod=%s fcs=%s pk=%s clip=%s rms=%s busy=%s fix=%s sats=%s hdop=%s pos=%s "
+            "dev=%s "
             % (stamp, now_ms, _opt("%d", demod), _opt("%04x", fcs), _opt("%.1f", pk_db),
                _flag(clip), _opt("%.1f", rms_db), _flag(busy), _opt("%d", fix), sv,
-               _opt("%.1f", hdop), pos))
+               _opt("%.1f", hdop), pos, dev))
     return head.encode() + escape(text.rstrip(b"\r\n")) + b"\n"
 
 

@@ -1058,6 +1058,8 @@ def test_station_feeds_remote_status_tx_and_stations():
         q = [bytes(Frame.parse("Q1BBB>APRS:;Q1OBJ    *092345z3550.00N/13955.00E>x").encode())]
         st.rx.get = lambda now_ms=None: q.pop() if q else None
         st._receive(0)
+        # Mic-E の機種コード('_%' = FTM-400DR)。そのあと機種の分からない位置を受けても局の行に残る
+        st.stations.update(parse_frame(Frame.parse('Q1AAA-9>S32U6T:`(_fn"Oj/`Hi_%')), 0)
         st.stations.update(parse_frame(Frame.parse("Q1AAA-9>APRS:!3540.12N/13945.67E>x")), 0)
         r.handle(b'{"op": "stations.list", "id": 3}')
         r.poll(0)
@@ -1067,10 +1069,18 @@ def test_station_feeds_remote_status_tx_and_stations():
         tx = [m for m in ms if m["t"] == "tx"][0]
         assert tx["dry"] is True and tx["tnc2"].startswith(CALL + "-7>")
         stn, obj = [m for m in ms if m["t"] == "station"]
-        assert stn["src"] == "Q1AAA-9" and stn["count"] == 1 and abs(stn["lat"] - 35.668) < 0.001
+        assert stn["src"] == "Q1AAA-9" and stn["count"] == 2 and abs(stn["lat"] - 35.668) < 0.001
+        assert stn["dev"] == "FTM-400DR" and "dev" not in obj
         assert "obj" not in stn and obj["src"] == "Q1OBJ" and obj["obj"] is True
         (rx,) = [m for m in ms if m["t"] == "rx"]
         assert rx["src"] == "Q1BBB" and rx["obj"] == "Q1OBJ" and rx["kind"] == "object"
+        assert "dev" not in rx
+        # 受信した Mic-E の rx イベントには dev が付く
+        q.append(bytes(Frame.parse('Q1CCC>S32U6T:`(_fn"Oj/>hi=').encode()))
+        st._receive(0)
+        r.poll(0)
+        (rx,) = [m for m in link.take() if m["t"] == "rx"]
+        assert rx["kind"] == "mice" and rx["dev"] == "TH-D72"
         assert _ptt_on_writes(config.PTT_ACTIVE_HIGH) == []
     finally:
         st.close()

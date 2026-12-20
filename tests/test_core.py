@@ -143,3 +143,19 @@ def test_object_named_like_a_station_is_kept_apart():
     s.update(P("Q1CCC>APRS:>x"), 40)  # 上限で捨てるのは局 Q1ME。同じ名前のオブジェクトは残る
     assert len(s.by_call) == len(s.order) == 4
     assert me not in s.order and o in s.order and s.by_call[("obj", "Q1ME")] is o
+
+
+def test_station_keeps_device():
+    # Q1DEV は架空のコールサイン。機種は Mic-E の機種コード('_0' = FT3D)から
+    t = Stations()
+    st = t.update(parse_frame(Frame.parse('Q1DEV>S32U6T:`(_fn"Oj/`x_0')), 0)
+    assert st.device == "FT3D"
+    t.update(parse_frame(Frame.parse("Q1DEV>APRS:>status text")), 0)
+    assert st.device == "FT3D"  # 機種の分からないパケットでは消さない
+    # 復元: 保存したパケットの機種を使う。起動後に受けた局で機種が分からなければ補う
+    t2 = Stations()
+    s2 = t2.update(parse_frame(Frame.parse("Q1DEV>APRS:>status text")), 0)
+    t2.restore(parse_frame(Frame.parse('Q1DEV>S32U6T:`(_fn"Oj/`x_0')), 60, 0)
+    assert s2.device == "FT3D"
+    s3 = t2.restore(parse_frame(Frame.parse('Q1OLD>S32U6T:`(_fn"Oj/]x')), 60, 0)
+    assert s3 is not None and s3.device == "TM-D700"

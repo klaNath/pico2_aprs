@@ -204,17 +204,17 @@ def test_detail_lines():
     lg.start("/sd/log", UTC)
     lg.detail("Q1AAA>APRS:!3530.00N/13930.00E>", 123456, UTC + 2, demod=1, fcs=0x1A2B, pk_db=-8.5,
               clip=False, rms_db=-31.5, busy=True, fix=3, sats=9, sats_view=14, hdop=0.5,
-              lat=35.5, lon=139.25)
+              lat=35.5, lon=139.25, device="APRS Connect")
     lg.detail(b"Q1BBB>APRS:>a\nb\r\n", 123500, None)  # 値が無い / 時刻が不明 / 改行入り
     lg.detail_dup(123460, 0, 123456, 0x1A2B, UTC + 2)
     d = fs.files["/sd/log/0001_aprs_detail.txt"]
     lines = d.data.split(b"\n")
     assert lines[1] == (b"2026-10-24T23:48:35Z ms=123456 demod=1 fcs=1a2b pk=-8.5 clip=0 rms=-31.5"
                         b" busy=1 fix=3 sats=9/14 hdop=0.5 pos=35.50000,139.25000"
-                        b" Q1AAA>APRS:!3530.00N/13930.00E>")
+                        b" dev=APRS_Connect Q1AAA>APRS:!3530.00N/13930.00E>")
     assert lines[2].startswith(b"T+")
     assert lines[2].endswith(b" ms=123500 demod=- fcs=- pk=- clip=- rms=- busy=- fix=- sats=-"
-                             b" hdop=- pos=- Q1BBB>APRS:>a\\x0ab")
+                             b" hdop=- pos=- dev=- Q1BBB>APRS:>a\\x0ab")
     assert lines[3] == b"2026-10-24T23:48:35Z ms=123460 dup demod=0 fcs=1a2b first_ms=123456"
     assert lines[4] == b"" and len(lines) == 5
     assert lg.lines == 0  # 受信ログの行の数には入れない

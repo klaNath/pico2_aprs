@@ -222,7 +222,7 @@ class Remote:
         self._events.append((kind, encode(d)))
 
     def rx(self, d):
-        """受信したパケット。d: tnc2(bytes または str)、src、lvl_db、lat、lon、utc_s"""
+        """受信したパケット。d: tnc2(bytes または str)、src、lvl_db、lat、lon、dev、utc_s"""
         self._event("rx", self._packet("rx", d))
 
     def tx(self, d):

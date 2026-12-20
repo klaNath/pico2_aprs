@@ -45,7 +45,7 @@ def station_key(packet):
 
 class Station:
     __slots__ = ("call", "obj", "packet", "heard_ms", "pos_ms", "count", "lat", "lon", "own",
-                 "level_db", "clip", "age0_s", "pos_age0_s")
+                 "level_db", "clip", "age0_s", "pos_age0_s", "device")
 
     def __init__(self, call, own=False, obj=False):
         self.call = call  # 表示名(局はコールサイン、オブジェクトは名前)
@@ -63,6 +63,8 @@ class Station:
         # 復元した局: heard_ms / pos_ms の時点で、すでにたっていた秒数(受信し直すと 0)
         self.age0_s = 0
         self.pos_age0_s = 0
+        # 機種名(Mic-E の機種コードから。aprs.deviceid)。機種の分からないパケットでは消さない
+        self.device: "Optional[str]" = None
 
     def key(self):
         """表のキー(station_key と同じ形)"""
@@ -124,6 +126,8 @@ class Stations:
         st.count += 1
         st.level_db = level_db
         st.clip = clip
+        if packet.device is not None:
+            st.device = packet.device
         if packet.lat is not None and packet.lon is not None:
             st.lat = packet.lat
             st.lon = packet.lon
@@ -146,6 +150,8 @@ class Stations:
         st = self.by_call.get(key)
         if st is not None:
             st.count += count
+            if st.device is None:
+                st.device = packet.device
             if st.lat is None and lat is not None and pos_age_s is not None:
                 st.lat, st.lon = lat, lon
                 st.pos_ms = now_ms
@@ -161,6 +167,7 @@ class Stations:
         st.count = count
         st.level_db = level_db
         st.clip = clip
+        st.device = packet.device
         if lat is not None and lon is not None and pos_age_s is not None:
             st.lat, st.lon = lat, lon
             st.pos_ms = now_ms

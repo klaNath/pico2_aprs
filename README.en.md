@@ -205,7 +205,7 @@ After a card is inserted, logging starts once the GNSS time is known (it waits u
 |------|----------|
 | `/sd/log/NNNN_aprs.txt` | Received packets (TNC2 format). Own transmissions are prefixed `TX `, dry runs `TX(dry) `. A new number is used on each start |
 | `/sd/log/NNNN_nmea.txt` | NMEA RMC and GGA sentences |
-| `/sd/log/NNNN_aprs_detail.txt` | Reception details (demodulator, audio level, channel busy, own GNSS state). Written only while the card is writable. `config.SD_DETAIL_LOG = False` turns it off |
+| `/sd/log/NNNN_aprs_detail.txt` | Reception details (demodulator, audio level, channel busy, own GNSS state, sending device model). Written only while the card is writable. `config.SD_DETAIL_LOG = False` turns it off |
 | `/sd/stations.txt` | Stations heard; read back into the list on the next start |
 | `/sd/messages.txt` | APRS messages; read back on the next start |
 

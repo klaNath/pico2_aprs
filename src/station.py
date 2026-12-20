@@ -300,7 +300,7 @@ class Station:
         for s in list(self.stations.order):  # 送る途中で受信して表が変わってもよいように写す
             yield {"src": s.call, "last_s": s.age_s(now), "count": s.count, "lat": s.lat,
                    "lon": s.lon, "lvl_db": s.level_db, "own": s.own or None,
-                   "obj": s.obj or None}
+                   "obj": s.obj or None, "dev": s.device}
 
     def utc(self):
         return time.time() if self.gnss.rtc.synced else None
@@ -373,8 +373,9 @@ class Station:
         upkeep.sweep(self, now)
 
     # ---- 受信
-    def _detail(self, text, b, now, lvl, clip):
+    def _detail(self, text, b, now, lvl, clip, device=None):
         """受信の詳細ログの 1 行(core.logger。SD に書けないときは捨てる)。b は FCS 込みのフレーム。
+        device: 送信した機種名(解析できたパケットの Packet.device)。
         デバッグ用の記録なので、失敗しても受信の処理(局の表・ack・受信数)は止めない"""
         if not self.sd.logger.detail_on:
             return
@@ -385,7 +386,7 @@ class Station:
                            pk_db=lvl, clip=clip if lv is not None else None,
                            rms_db=lv.rms_db if lv is not None else None, busy=self.channel.busy,
                            fix=st.fix, sats=st.sats, sats_view=st.sats_view, hdop=st.hdop,
-                           lat=st.lat, lon=st.lon)
+                           lat=st.lat, lon=st.lon, device=device)
         except Exception as e:
             sys.print_exception(e)
 
@@ -418,14 +419,17 @@ class Station:
                 pk, clip = self.rx.recent_peak()
                 lvl = db_peak(pk)
                 self.level.packet(lvl, clip, now)  # 縦棒のピークをこのパケットにする
-            self._detail(text, b, now, lvl, clip)
             p = None
             try:
                 p = parse_frame(f)
-                self.stations.update(p, now, lvl, clip)
             except Exception as e:  # 解析できない情報フィールドでも記録と受信数は残す
                 sys.print_exception(e)
+            self._detail(text, b, now, lvl, clip, p.device if p is not None else None)
             if p is not None:
+                try:
+                    self.stations.update(p, now, lvl, clip)
+                except Exception as e:
+                    sys.print_exception(e)
                 try:  # 局の表で失敗しても、自局宛のメッセージには ack を返す(別の try)
                     self.msgs.on_packet(p, now, self.utc())
                 except Exception as e:
@@ -438,6 +442,7 @@ class Station:
                         d["obj"] = p.name  # src は送信局のまま(§8.2)
                     if p.table is not None and p.code is not None:
                         d["sym"] = p.table + p.code
+                    d["dev"] = p.device  # 分からなければ None(送るときに省く)
                 self._to_app(self.remote.rx, d)
             self.status.rx_count += 1
             self.status.rx_recent = True

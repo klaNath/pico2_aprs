@@ -4,7 +4,7 @@ The agreement for operating pico2_aprs (an APRS station built on a Raspberry Pi 
 
 - Audience: developers of the Web app (separate repository)
 - Design background on the device side: [ble-control.md](ble-control.md) (written in Japanese; it covers the device's internals. This document is meant to be sufficient on its own for building the Web app)
-- Document version: 0.11 (2026-11-23) / protocol version `proto`: 1
+- Document version: 0.12 (2026-12-20) / protocol version `proto`: 1
 
 ## 0. Status markers
 
@@ -394,6 +394,7 @@ One per successfully decoded received packet.
 | `kind` | str | Type from the device's parser: `"position"`, `"mice"`, `"object"`, `"item"`, `"message"`, `"status"`, `"other"`. **More may be added.** Treat an unknown value as `"other"` |
 | `lat`, `lon` | float | When the packet contains a position. This is the position **in the packet**: for `kind` `"object"` and `"item"` it is the object's position, not the sender's. The device reads positions only from position reports, Mic-E, objects and items (not from a locator in a status text) |
 | `sym` | str | Symbol (2 characters: symbol table + symbol), when known. For objects and items, the object's symbol |
+| `dev` | str | Model of the sending device, such as `"FTM-400DR"` or `"TH-D72"`, when the device could tell it. Today only from the Mic-E device codes; the code is removed from the comment the device shows. Omitted otherwise. Display text only: the names come from a table on the device (aprs-deviceid) and may change or grow, so do not branch on them |
 | `lvl_db` | float | Receive level of this packet (dBFS, peak of the last 1 second) |
 | `clip` | bool | True if the input was saturated. Omitted otherwise |
 | `utc` | str | Time received. Omitted if unknown |
@@ -430,6 +431,7 @@ Each row is **either a station or an object/item**:
 | `count` | int | Number of times heard (may include counts from before startup) |
 | `lat`, `lon` | float | Last received position. Omitted if none |
 | `lvl_db` | float | Receive level of the last packet. Omitted if none |
+| `dev` | str | Model of the station's device (as in §8.2), from the last packet that told it. It stays when later packets do not carry it (a status, a message). Omitted if never known, and on object rows |
 | `own` | bool | True for own station (own packet that came back via a digipeater). Never set on an object row. Omitted otherwise |
 
 ### 8.5 When sending cannot keep up
@@ -608,6 +610,7 @@ When an item is decided, remove it from this table, write it into the body, and 
 
 | Version | Date | Change |
 |---|---|---|
+| 0.12 | 2026-12-20 | §8.2, §8.4: added `dev`, the model of the sending device (from the Mic-E device codes). `proto` stays 1 (additions only) |
 | 0.11 | 2026-11-23 | §2: the device advertises only for the first 10 minutes after power-on. A connection open at that time stays; after it drops, the device is not found until it is powered on again (grey icon on the LCD) |
 | 0.10 | 2026-11-23 | §4: the device disconnects after a failed pairing, and after 3 failures in a row stops advertising for 60 s. Before, a central could repeat pairing on one connection, and each attempt showed a passkey and ran the P-256 computation on the device |
 | 0.9 | 2026-11-22 | §9.1: tighter limits for transmissions. `path` limits `WIDEn-N`/`TRACEn-N` (n ≤ 2, N ≤ n, total N ≤ 3). `beacon_moving_s` minimum 30 → 60, `beacon_move_m` minimum 1 → 25 (default 10 → 25). "Moving" also needs a speed of 2 knots or more. A stored value outside the new limits is dropped at startup and the default is used |
