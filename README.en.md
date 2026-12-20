@@ -256,3 +256,5 @@ The following code is generated from submodules:
 | `src/tnc/` | branch `pico2-subset` of [klaNath/micro-aprs](https://github.com/klaNath/micro-aprs) (a fork of [stephanelsmith/micro-aprs](https://github.com/stephanelsmith/micro-aprs)) | GPL-3.0 |
 | `src/maxm10/` | branch `pico2-aprs` of [klaNath/micropython-maxm10](https://github.com/klaNath/micropython-maxm10) | MIT |
 | `src/micropyGPS.py` | branch `pico2-aprs` of [klaNath/micropyGPS](https://github.com/klaNath/micropyGPS) | MIT |
+
+The Mic-E device name table (`src/aprs/deviceid.py`) is copied from `tocalls.yaml` of [aprs-deviceid](https://github.com/aprsorg/aprs-deviceid), maintained by Hessu, OH7LZB ([CC BY-SA 2.0](http://creativecommons.org/licenses/by-sa/2.0/)).

@@ -245,3 +245,9 @@ def test_hw_big_text_is_cached_and_scaled():
     for x, y in lit:  # 1 ドットが 2x2 の塊になる
         x0, y0 = x - x % 2, y - y % 2
         assert all(fb.pixel(x0 + i, y0 + j) for i in (0, 1) for j in (0, 1))
+
+
+def test_kind_shows_mice_device():
+    # Q1TEST は架空のコールサイン。FTM-400DR の機種コード '_%' 付き
+    p = parse_frame(Frame.parse('Q1TEST>S32U6T:`(_fn"Oj/`Hi_%'))
+    assert pipboy._kind(p) == "Mic-E FTM-400DR Returning /j"

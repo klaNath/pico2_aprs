@@ -254,3 +254,5 @@ micro-aprs を含むため、このプロジェクト全体のライセンスは
 | `src/tnc/` | [klaNath/micro-aprs](https://github.com/klaNath/micro-aprs) の `pico2-subset` ブランチ(本家 [stephanelsmith/micro-aprs](https://github.com/stephanelsmith/micro-aprs) のフォーク) | GPL-3.0 |
 | `src/maxm10/` | [klaNath/micropython-maxm10](https://github.com/klaNath/micropython-maxm10) の `pico2-aprs` ブランチ | MIT |
 | `src/micropyGPS.py` | [klaNath/micropyGPS](https://github.com/klaNath/micropyGPS) の `pico2-aprs` ブランチ | MIT |
+
+Mic-E の機種名の表(`src/aprs/deviceid.py`)は、[aprs-deviceid](https://github.com/aprsorg/aprs-deviceid)(Hessu, OH7LZB 保守)の `tocalls.yaml` から写したものです([CC BY-SA 2.0](http://creativecommons.org/licenses/by-sa/2.0/))。

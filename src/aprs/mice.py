@@ -7,6 +7,7 @@
 
 from micropython import const
 
+from aprs import deviceid
 from aprs.position import AMBIGUITY_CENTER, KNOT_KMH, valid_table
 
 # 標準メッセージ(A/B/C ビット = 7 - index)。index 7 は Emergency(000)
@@ -49,8 +50,9 @@ def _dest_char(c):
 
 def decode(dst, info):
     """dst: 宛先コールサイン(SSID なしの str)、info: 情報フィールド bytes。
-    -> dict(lat, lon, ambiguity, speed, course, table, code, alt, message, comment, current)
-    / 形式が違えば None。speed は km/h、alt は m、course は度(不明なら None)。"""
+    -> dict(lat, lon, ambiguity, speed, course, table, code, alt, message, comment, current,
+    device) / 形式が違えば None。speed は km/h、alt は m、course は度(不明なら None)、
+    device は機種名(aprs.deviceid。分からなければ None)。"""
     d = dst.encode()
     if len(d) != 6 or len(info) < 9 or not valid_table(info[8]):
         return None
@@ -136,7 +138,9 @@ def decode(dst, info):
 
     # 高度とコメント
     rest = info[9:]
+    prefix = None
     if rest and rest[0] in _TYPE_CHARS:
+        prefix = rest[0]
         rest = rest[1:]
     alt = None
     if len(rest) >= 4 and rest[3] == 0x7D:  # 'xxx}'
@@ -151,6 +155,7 @@ def decode(dst, info):
         if ok:
             alt = a - 10000
             rest = rest[4:]
+    device, rest = deviceid.mice(prefix, rest)
 
     return {
         "lat": lat,
@@ -164,6 +169,7 @@ def decode(dst, info):
         "message": message,
         "comment": rest,
         "current": info[0] == CURRENT,
+        "device": device,
     }
 
 

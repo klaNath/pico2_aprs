@@ -212,6 +212,8 @@ def detail_lines(st, own_lat, own_lon, now_ms, cols, head_cols=None, big_cols=0)
     else:
         lines.append((_clip(st.call, hc - AGE_COLS - 1), call_color))
     kind = KIND_LABEL.get(p.kind, p.kind)
+    if p.device:
+        kind += " " + p.device
     if p.kind == "mice" and p.mice_msg:
         kind += " " + p.mice_msg
     if p.table and p.code:

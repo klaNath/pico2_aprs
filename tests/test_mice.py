@@ -95,3 +95,52 @@ def test_decode_rejects_latitude_over_90():
         + _digit_like(dst[3], 0) + _digit_like(dst[4], 0) + _digit_like(dst[5], 0)
     r = mice.decode(ok, info)
     assert r is not None and abs(r["lat"] - 90.0) < 1e-6  # ちょうど 90 度は受ける
+
+
+# ---- 機種判別(aprs.deviceid)。Q1TEST は架空のコールサイン
+
+_HEAD = 'Q1TEST>S32U6T:`(_fn"Oj/'  # test_decode_spec_example と同じ位置・シンボル
+
+
+def _dev(rest):
+    p = parse_frame(Frame.parse(_HEAD + rest))
+    assert p.kind == "mice"
+    return p.device, p.comment
+
+
+def test_device_new_style_with_altitude():
+    p = parse_frame(Frame.parse(_HEAD + '`"4V}Hello_%'))
+    assert p.device == "FTM-400DR" and p.comment == "Hello" and p.alt is not None
+
+
+def test_device_new_style_tracker_and_empty_comment():
+    assert _dev("'|3") == ("TinyTrak3", "")
+
+
+def test_device_new_style_code_ending_in_space():
+    assert _dev("`abc_ ") == ("VX-8", "abc")  # VX-8 のコードは '_ '(空白で終わる)
+
+
+def test_device_new_style_unknown_code_keeps_comment():
+    assert _dev("`hello") == (None, "hello")
+
+
+def test_device_legacy_kenwood():
+    assert _dev(">TH test=") == ("TH-D72", "TH test")
+    assert _dev(">TH test") == ("TH-D7", "TH test")  # 末尾の文字がなければ先頭だけで判別
+    assert _dev("]mobile=") == ("TM-D710", "mobile")
+    assert _dev("]") == ("TM-D700", "")
+
+
+def test_device_needs_prefix():
+    # 先頭の機種文字がなければ、末尾が機種コードに見えても判別しない
+    assert _dev("hello_%") == (None, "hello_%")
+    assert _dev(" hello_%") == (None, "hello_%")
+
+
+def test_device_code_before_line_break():
+    from aprs import deviceid
+
+    assert deviceid.mice(0x60, b"hi_0\r\n") == ("FT3D", b"hi")
+    assert deviceid.mice(0x60, b"hi\r") == (None, b"hi\r")
+    assert deviceid.mice(None, b"hi_0") == (None, b"hi_0")

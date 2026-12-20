@@ -57,6 +57,7 @@ class Packet:
         "response",  # 'ack' / 'rej'(msgno への応答)/ None
         "replyack",  # APRS 1.1 の reply-ack('{MM}AA' の AA。相手が受け取ったこちらの番号)/ None
         "mice_msg",  # Mic-E のメッセージ種別 'En Route' など
+        "device",  # 送信した機種名 'FTM-400DR' など(Mic-E の機種コードから)/ None
         "third_party",  # '}' で包まれていた場合の外側ヘッダ / None
     )
 
@@ -86,6 +87,7 @@ class Packet:
         self.response: "str | None" = None
         self.replyack: "str | None" = None
         self.mice_msg: "str | None" = None
+        self.device: "str | None" = None
         self.third_party: "str | None" = None
 
     @property
@@ -177,6 +179,7 @@ def _mice(p, dst, info):
     p.code = r["code"]
     p.alt = r["alt"]
     p.mice_msg = r["message"]
+    p.device = r["device"]
     p.comment = to_text(r["comment"])
 
 
