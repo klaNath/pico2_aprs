@@ -251,3 +251,14 @@ def test_kind_shows_mice_device():
     # Q1TEST は架空のコールサイン。FTM-400DR の機種コード '_%' 付き
     p = parse_frame(Frame.parse('Q1TEST>S32U6T:`(_fn"Oj/`Hi_%'))
     assert pipboy._kind(p) == "Mic-E FTM-400DR Returning /j"
+
+
+def test_detail_type_uses_device_the_station_remembers():
+    # Q1TEST は架空のコールサイン。Mic-E(FT3D)のあとにステータスを受けても TYPE に機種が残る
+    t = Stations()
+    st = t.update(parse_frame(Frame.parse('Q1TEST>S32U6T:`(_fn"Oj/`x_0')), 0)
+    st = t.update(parse_frame(Frame.parse("Q1TEST>APRS:>on the air")), 0)
+    p = st.packet
+    assert p is not None and p.device is None and st.device == "FT3D"
+    assert pipboy._kind(p, st.device) == "Status FT3D"
+    assert pipboy._kind(p) == "Status"

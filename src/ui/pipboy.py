@@ -361,11 +361,14 @@ def _level_value(db, clip):
     return s + (" LOW" if g == "low" else " HIGH"), T.MID
 
 
-def _kind(p):
+def _kind(p, device=None):
+    """TYPE 欄の文字列。device: 局が覚えている機種名(core.stations.Station.device)。
+    None ならパケットの機種名"""
     kind = {"position": "Position", "mice": "Mic-E", "object": "Object", "item": "Item",
             "message": "Message", "status": "Status"}.get(p.kind, "Other")
-    if p.device:
-        kind += " " + p.device
+    device = device or p.device
+    if device:
+        kind += " " + device
     if p.kind == "mice" and p.mice_msg:
         kind += " " + p.mice_msg
     if p.table and p.code:
@@ -407,7 +410,7 @@ def draw_detail(fb, dy, st, status, now_ms):
     field(fb, 0, y, half, "DIST", dist)
     field(fb, half + 2, y, w - half - 2, "DIR", bdir)
     y += 13
-    field(fb, 0, y, w, "TYPE", _kind(p)[: (w - tw("TYPE") - 10) // FS.WIDTH])
+    field(fb, 0, y, w, "TYPE", _kind(p, st.device)[: (w - tw("TYPE") - 10) // FS.WIDTH])
     y += 13
     field(fb, 0, y, w, "POS", fmt_pos(st.lat, st.lon) if st.lat is not None else "--")
     y += 13
