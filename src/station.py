@@ -32,7 +32,8 @@ USB から Ctrl-C で止めたとき(dev.py の接続)は再起動しない。
     チャネル(core.level.Channel): 受信音量でスケルチが開いているか(使用中)を見て、自動のビーコン・
           メッセージ・ack は空くまで待つ。BLE の beacon.send は待たない(docs/ble-protocol.md §7.9)
     LED(GP7): 送信中は点灯、受信したら 0.1 秒点灯
-    受信音量: 地図の左の縦棒(今の実効値と 3 秒保持のピーク)と、詳細欄の局ごとの LVL
+    受信音量: 画面のメーター(今の実効値と 3 秒保持のピーク)と、詳細欄の局ごとの LVL
+    画面: config.UI_STYLE で Pip-Boy 風(ui.pipctl)か従来の画面(ui.controller)
 送信波形のバッファ(config.TX_BUFFER_MS 分)は、ヒープが断片化する前に確保する
 (このモジュールの読み込みの最初)。
 dry run でも波形は作る(メモリの使い方を実際の送信と同じにする)。
@@ -48,7 +49,13 @@ import config
 # ui.controller の読み込みが MemoryError になった(広告の停止のアイコンを足したとき、2026-11-23)。
 # ui.controller(と ui.views)も大きなソースなので続けて読む(左から順に読み込まれる)。後に回すと
 # 3 KB の確保で MemoryError になった(ビーコンスイッチの遅延を足したとき、2026-11-23)
-from ui import ble_icons, controller  # noqa: F401, E402
+# 画面は config.UI_STYLE で選ぶ(Pip-Boy 風は 320x240 だけ)。使わない方は読み込まない
+_PIPBOY = config.UI_STYLE == "pipboy" and config.LCD_PANEL == "st7789_320x240"
+if _PIPBOY:
+    from ui import ble_icons  # noqa: F401, E402
+    from ui import pipctl as controller
+else:
+    from ui import ble_icons, controller  # noqa: F401, E402
 
 # 大きなバッファは、ほかのモジュールを読み込む前に確保する。dev.py run/exec(src をマウント)では
 # 読み込みのたびにソースをコンパイルするのでヒープが細切れになり、後からでは数十 KB の連続領域が
@@ -94,7 +101,6 @@ from hw.m10 import M10
 from hw.sdlog import SdLog
 from hw.st7789 import ST7789
 from tnc.ax25 import Address, DecodeError, Frame
-from ui.controller import Ui
 from ui.screen import Screen
 from ui.views import Status
 
@@ -151,8 +157,15 @@ class Station:
         self.msgs = Messages(self.call, retry_s=config.MSG_RETRY_S,
                              first_no=random.getrandbits(16) % 900 + 100,
                              on_change=self._msg_changed)
-        self.ui = Ui(Screen(lcd, scratch=_UI_SCRATCH), self.stations, self.status, config.BUTTONS,
-                     meter=self.level is not None)
+        scr = Screen(lcd, scratch=_UI_SCRATCH)
+        if _PIPBOY:
+            # ui.pipctl.Ui だけが theme を受ける(pyright は controller を ui.controller と見る)
+            self.ui = controller.Ui(scr, self.stations, self.status, config.BUTTONS,
+                                    meter=self.level is not None,
+                                    theme=config.UI_THEME)  # pyright: ignore[reportCallIssue]
+        else:
+            self.ui = controller.Ui(scr, self.stations, self.status, config.BUTTONS,
+                                    meter=self.level is not None)
         lcd.backlight(0.8)
         self.sd = SdLog(config.SD_SPI, config.PIN_SD_SCK, config.PIN_SD_MOSI, config.PIN_SD_MISO,
                         config.PIN_SD_CS, config.PIN_SD_DET, header=self.call, log=print,

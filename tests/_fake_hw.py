@@ -169,7 +169,7 @@ def install():
         m = types.ModuleType(name)
         noop = lambda *a: None  # noqa: E731
         m.__dict__.update(
-            FrameBuffer=Any, RGB565=1, SDCard=Any, VfsFat=Any, mount=noop, umount=noop
+            FrameBuffer=Any, RGB565=1, MONO_HLSB=3, SDCard=Any, VfsFat=Any, mount=noop, umount=noop
         )
         sys.modules[name] = m
     return True
