@@ -321,6 +321,8 @@ class IfReceiver(Receiver):
         self.overruns = 0
         self.samples = 0
         self._recent = []
+        self.last_demod = None  # Receiver.get() が使う(親の __init__ は呼ばない)
+        self.dups = []
         self.busy_us = 0  # Core1 で処理していた時間の合計(負荷率の計測用、small int のうちに回す)
         self.out = array("H", bytes(2 * _OUT_MAX))
         clk = freq()

@@ -45,6 +45,12 @@ _LEVEL_N = const(1920)  # 音量を集計する長さ(サンプル数。19.2 kHz
 _LEVEL_HIST = const(16)  # 音量の履歴の数(1.6 秒分)
 _CLIP_LO = const(4)  # ADC の値がこれ以下 / これ以上ならクリップ
 _CLIP_HI = const(4091)
+DUPS_MAX = 8  # Receiver.dups の上限
+
+
+def fcs_of(b):
+    """FCS 込みのフレーム -> 末尾の FCS(16 bit。AX.25 は下位バイトが先)。詳細ログで行を対応付ける"""
+    return b[-2] | (b[-1] << 8) if len(b) >= 2 else 0
 
 
 @micropython.viper
@@ -159,7 +165,12 @@ class Receiver:
         self.lag_max = 0  # 処理の遅れの最大(サンプル数)。リング長に近づいたら危険
         self.overruns = 0  # 処理が間に合わずにリング 1 周分以上を捨てた回数
         self.samples = 0
-        self._recent = []  # 2 つの復調器から同じフレームが出たときの重複除去
+        # 2 つの復調器から同じフレームが出たときの重複除去 [(ticks_ms, bytes, 復調器)]
+        self._recent = []
+        self.last_demod = None  # get() が最後に返したフレームの復調器(chains の添字)
+        # 重複として捨てたフレーム [(復調器, 先に返したときの ticks_ms, FCS)]。読む側が取り出す
+        # (局の詳細ログ)。読まれなくても DUPS_MAX を超えたら古いものから捨てる
+        self.dups = []
         self._lacc = array("i", (4095, 0, 0, 0, 0))  # _level の集計中の値
         self.lv_ms = 0
         self.lv_pk = 0
@@ -314,26 +325,31 @@ class Receiver:
 
     def get(self, now_ms=None):
         """完成したフレーム(FCS 込みの bytes)を 1 つ返す。無ければ None。
-        2 つの復調器が同じフレームを出した場合は 1 回だけ返す(3 秒以内の同一内容)。"""
+        2 つの復調器が同じフレームを出した場合は 1 回だけ返す(3 秒以内の同一内容)。
+        返したフレームの復調器は last_demod に、捨てた重複は dups に入れる。"""
         if now_ms is None:
             now_ms = time.ticks_ms()
-        for _dem, dfr in self.chains:
+        for k, (_dem, dfr) in enumerate(self.chains):
             while True:
                 m = dfr.get()
                 if m is None:
                     break
                 b = bytes(m)
                 dfr.done()
-                if self._is_dup(b, now_ms):
+                if self._is_dup(b, now_ms, k):
                     continue
+                self.last_demod = k
                 return b
         return None
 
-    def _is_dup(self, b, now_ms):
+    def _is_dup(self, b, now_ms, demod=0):
         # 差が負 = ticks の半周(約 6.2 日)以上前の記録。残すと同じ内容のパケットを捨て続ける
-        self._recent = [(t, x) for t, x in self._recent if 0 <= time.ticks_diff(now_ms, t) < 3000]
-        for _t, x in self._recent:
+        self._recent = [r for r in self._recent if 0 <= time.ticks_diff(now_ms, r[0]) < 3000]
+        for t, x, _d in self._recent:
             if x == b:
+                if len(self.dups) >= DUPS_MAX:
+                    self.dups.pop(0)
+                self.dups.append((demod, t, fcs_of(b)))
                 return True
-        self._recent.append((now_ms, b))
+        self._recent.append((now_ms, b, demod))
         return False
